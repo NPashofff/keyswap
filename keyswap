@@ -1,0 +1,45 @@
+#!/bin/bash
+# keyswap — swap the "§" and "`" keys on a MacBook's built-in ISO keyboard.
+#
+#   keyswap on      enable the swap  (default; also run automatically at login)
+#   keyswap off     disable it everywhere, restore original keys
+#   keyswap status  show whether the swap is currently active
+#
+# On Apple ISO keyboards the physical "§" key sits top-left (below Esc) and the
+# "`" key sits next to the left Shift — the opposite of most people's muscle
+# memory. This uses the native macOS `hidutil` to swap their HID usage codes:
+#
+#   0x700000064  = "Keyboard Non-US \ and |"        -> the physical § key
+#   0x700000035  = "Keyboard Grave Accent and Tilde" -> the physical ` key
+#
+# The mapping is applied ONLY to the built-in keyboard via --match, so any
+# external keyboard you plug in is left completely untouched.
+#
+# NOTE: `keyswap off` clears ALL hidutil UserKeyMappings (a global --set is the
+# only way to also drop a per-device mapping). If you rely on other hidutil
+# remaps, adjust the "off" branch below.
+
+MATCH='{"Product":"Apple Internal Keyboard / Trackpad"}'
+SWAP='{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000064,"HIDKeyboardModifierMappingDst":0x700000035},{"HIDKeyboardModifierMappingSrc":0x700000035,"HIDKeyboardModifierMappingDst":0x700000064}]}'
+
+case "${1:-on}" in
+  on)
+    /usr/bin/hidutil property --match "$MATCH" --set "$SWAP" >/dev/null
+    echo "keyswap: § <-> \` is now active (built-in keyboard only)"
+    ;;
+  off)
+    /usr/bin/hidutil property --set '{"UserKeyMapping":[]}' >/dev/null
+    echo "keyswap: disabled — all keys restored to their original mapping"
+    ;;
+  status)
+    if /usr/bin/hidutil property --match "$MATCH" --get "UserKeyMapping" | grep -q HIDKeyboardModifierMappingSrc; then
+      echo "keyswap: ACTIVE on the built-in keyboard"
+    else
+      echo "keyswap: inactive"
+    fi
+    ;;
+  *)
+    echo "usage: keyswap [on|off|status]" >&2
+    exit 1
+    ;;
+esac
